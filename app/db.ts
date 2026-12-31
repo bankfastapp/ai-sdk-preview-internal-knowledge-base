@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/postgres-js";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import postgres from "postgres";
 import { genSaltSync, hashSync } from "bcrypt-ts";
 import { chat, chunk, user } from "@/schema";
@@ -36,15 +36,15 @@ export async function createMessage({
     return await db
       .update(chat)
       .set({
-        messages: JSON.stringify(messages),
+        messages,
       })
-      .where(eq(chat.id, id));
+      .where(and(eq(chat.id, id), eq(chat.author, author)));
   }
 
   return await db.insert(chat).values({
     id,
     createdAt: new Date(),
-    messages: JSON.stringify(messages),
+    messages,
     author,
   });
 }

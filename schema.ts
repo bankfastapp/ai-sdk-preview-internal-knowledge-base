@@ -1,4 +1,4 @@
-import { Message } from "ai";
+import type { SavedMessage } from "@/ai/messages";
 import { InferSelectModel } from "drizzle-orm";
 import {
   pgTable,
@@ -31,7 +31,7 @@ export const chunk = pgTable("Chunk", {
 });
 
 export type Chat = Omit<InferSelectModel<typeof chat>, "messages"> & {
-  messages: Array<Message>;
+  messages: Array<SavedMessage>;
 };
 
 export type Chunk = InferSelectModel<typeof chunk>;

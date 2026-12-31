@@ -1,3 +1,4 @@
+import { readHistory } from "@/ai/messages";
 import { auth } from "@/app/(auth)/auth";
 import { getChatsByUser } from "@/app/db";
 
@@ -9,5 +10,7 @@ export async function GET() {
   }
 
   const chats = await getChatsByUser({ email: session.user.email! });
-  return Response.json(chats);
+  return Response.json(
+    chats.map((chat) => ({ ...chat, messages: readHistory(chat.messages) })),
+  );
 }
