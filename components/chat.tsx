@@ -1,7 +1,7 @@
 "use client";
 
-import { Message } from "ai";
-import { useChat } from "ai/react";
+import { messageText, toUIMessage, type SavedMessage } from "@/ai/messages";
+import { useChat } from "@ai-sdk/react";
 import { useEffect, useState } from "react";
 import { Files } from "@/components/files";
 import { AnimatePresence, motion } from "framer-motion";
@@ -29,7 +29,7 @@ export function Chat({
   session,
 }: {
   id: string;
-  initialMessages: Array<Message>;
+  initialMessages: Array<SavedMessage>;
   session: Session | null;
 }) {
   const [selectedFilePathnames, setSelectedFilePathnames] = useState<
@@ -63,13 +63,23 @@ export function Chat({
     }
   }, [session]);
 
-  const { messages, handleSubmit, input, setInput, append } = useChat({
-    body: { id, selectedFilePathnames },
-    initialMessages,
-    onFinish: () => {
-      window.history.replaceState({}, "", `/${id}`);
+  const [input, setInput] = useState("");
+  const { messages, sendMessage, status, error } = useChat({
+    id,
+    messages: initialMessages.map(toUIMessage),
+    onFinish: ({ isError, isAbort, isDisconnect }) => {
+      if (!isError && !isAbort && !isDisconnect) {
+        window.history.replaceState({}, "", `/${id}`);
+      }
     },
   });
+
+  const busy = status === "submitted" || status === "streaming";
+  function send(text: string) {
+    if (busy || !text.trim()) return;
+    void sendMessage({ text }, { body: { selectedFilePathnames } });
+    setInput("");
+  }
 
   const [messagesContainerRef, messagesEndRef] =
     useScrollToBottom<HTMLDivElement>();
@@ -85,7 +95,7 @@ export function Chat({
             <PreviewMessage
               key={`${id}-${index}`}
               role={message.role}
-              content={message.content}
+              content={messageText(message)}
             />
           ))}
           <div
@@ -105,12 +115,8 @@ export function Chat({
                 className={index > 1 ? "hidden sm:block" : "block"}
               >
                 <button
-                  onClick={async () => {
-                    append({
-                      role: "user",
-                      content: suggestedAction.action,
-                    });
-                  }}
+                  onClick={() => send(suggestedAction.action)}
+                  disabled={busy}
                   className="w-full text-left border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-300 rounded-lg p-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors flex flex-col"
                 >
                   <span className="font-medium">{suggestedAction.title}</span>
@@ -123,9 +129,13 @@ export function Chat({
           </div>
         )}
 
+        {error && <p role="alert">Unable to complete the response.</p>}
         <form
           className="flex flex-row gap-2 relative items-center w-full md:max-w-[500px] max-w-[calc(100dvw-32px) px-4 md:px-0"
-          onSubmit={handleSubmit}
+          onSubmit={(event) => {
+            event.preventDefault();
+            send(input);
+          }}
         >
           <input
             className="bg-zinc-100 rounded-md px-2 py-1.5 flex-1 outline-none dark:bg-zinc-700 text-zinc-800 dark:text-zinc-300"
